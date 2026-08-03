@@ -67,6 +67,10 @@ while [ "$i" -le "$APPS" ]; do
       echo "    handle {"
       echo "        reverse_proxy ${FRONTEND_HOST}:${FRONTEND_PORT}"
       echo "    }"
+    elif [ -n "$BACKEND_HOST" ]; then
+      echo "    handle {"
+      echo "        reverse_proxy ${BACKEND_HOST}:${BACKEND_PORT}"
+      echo "    }"
     fi
     echo "}"
     echo ""
