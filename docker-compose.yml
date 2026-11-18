@@ -5,45 +5,75 @@ services:
       dockerfile: Dockerfile
     container_name: infra-proxy-caddy
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
     env_file: .env
-    environment:
-      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+    ports:
+      # Bind address is configurable so staging can keep the ports off the
+      # public interface (e.g. HTTP_BIND=127.0.0.1 HTTPS_BIND=127.0.0.1).
+      - "${HTTP_BIND:-0.0.0.0}:80:80"
+      - "${HTTPS_BIND:-0.0.0.0}:443:443"
+      - "${HTTPS_BIND:-0.0.0.0}:443:443/udp"
     volumes:
       - ./config:/caddy-config:ro
       - caddy_data:/data
       - caddy_config:/config
     networks:
       - proxy-net
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
 
   netdata:
     profiles:
       - monitoring
-    image: netdata/netdata
+    image: netdata/netdata:v2.12.3
     container_name: infra-proxy-netdata
     restart: unless-stopped
     cap_add:
       - SYS_PTRACE
     network_mode: host
-    environment:
-      - DOCKER_HOST=unix:///var/run/docker.sock
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Binds netdata to 127.0.0.1 (access through an SSH tunnel).
+      - ./config/netdata.conf:/etc/netdata/netdata.conf:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
 
   cloudflared:
     profiles:
       - staging
-    image: cloudflare/cloudflared
+    image: cloudflare/cloudflared:2026.11.1
     container_name: infra-proxy-cloudflared
     restart: unless-stopped
-    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}
+    # TUNNEL_TOKEN comes from .env; passing it as an env var keeps it out of
+    # `docker inspect` and the host process list.
+    env_file: .env
+    command: tunnel --no-autoupdate run
     networks:
       - proxy-net
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: 3
 
 volumes:
   caddy_data:

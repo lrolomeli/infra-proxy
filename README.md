@@ -7,7 +7,7 @@ Stack compartido de reverse proxy para VPS con múltiples apps.
 | Servicio | Descripción | Profile |
 |----------|-------------|---------|
 | **caddy** | Proxy inverso con SSL automático vía DNS-01 | siempre |
-| **netdata** | Monitoreo del servidor | `monitoring` |
+| **netdata** | Monitoreo del servidor (solo loopback) | `monitoring` |
 | **cloudflared** | Tunnel para staging sin IP pública | `staging` |
 
 ## Requisitos
@@ -30,7 +30,7 @@ cp .env.example .env
 ```
 
 Caddy detecta automáticamente el modo:
-- **`TUNNEL_TOKEN` definido** → staging (`tls internal`)
+- **`TUNNEL_TOKEN` definido** → staging (`tls internal`, IP del cliente desde `X-Forwarded-For`)
 - **`TUNNEL_TOKEN` vacío** → producción (certs reales vía DNS-01)
 
 ## Configuración de apps
@@ -40,9 +40,17 @@ Cada app necesita `DOMAIN` + al menos `BACKEND_HOST` o `FRONTEND_HOST`.
 
 | Variable | Obligatoria | Genera |
 |----------|-------------|--------|
-| `DOMAIN` | ✅ Siempre | Dominio y wildcard |
+| `DOMAIN` | ✅ Siempre | Dominio (wildcard `*.dominio` por defecto) y `www` |
 | `BACKEND_HOST` + `BACKEND_PORT` | Solo si hay backend | Rutas `/api/*`, `/privacy*`, `/terms*` |
 | `FRONTEND_HOST` + `FRONTEND_PORT` | Solo si hay frontend | Catch-all (todo lo demás) |
+
+| Variable opcional | Efecto |
+|-------------------|--------|
+| `APP_N_WILDCARD=0` | No sirve `*.dominio` (solo dominio + `www`). Evita el cert wildcard y no expone subdominios |
+| `APP_N_API_STRIP=0` | No recorta `/api` antes del backend. Necesario si el backend monta sus rutas bajo `/api` |
+| `APP_N_HSTS_SUBDOMAINS=0` | HSTS sin `includeSubDomains` (si algún subdominio no se sirve por HTTPS/Caddy) |
+
+> **Sobre `/api`:** por defecto Caddy usa `handle_path`, que **elimina** el prefijo. Un request a `/api/auth/login` llega al backend como `/auth/login` (la convención de gs-ecom). Si la app espera `/api/auth/login` (como ecomdelivery), define `APP_N_API_STRIP=0`.
 
 ```env
 APPS=3
@@ -64,6 +72,48 @@ APP_3_DOMAIN=landing.com
 APP_3_FRONTEND_HOST=landing-frontend
 APP_3_FRONTEND_PORT=80
 ```
+
+### Opciones globales
+
+| Variable | Efecto |
+|----------|--------|
+| `CLOUDFLARE_API_TOKEN` | Habilita DNS-01 con Cloudflare (wildcard en producción) |
+| `ACME_EMAIL` | Email para avisos de expiración de ACME |
+| `ACME_CA` | CA de ACME (vacío = Let's Encrypt con fallback de Caddy) |
+| `HTTP_BIND` / `HTTPS_BIND` | Interfaz donde se publican 80/443 (default `0.0.0.0`) |
+
+En staging con IP pública, publica los puertos solo en loopback:
+
+```env
+HTTP_BIND=127.0.0.1
+HTTPS_BIND=127.0.0.1
+```
+
+El token de Cloudflare **no** se escribe en el Caddyfile: se lee con `{env.CLOUDFLARE_API_TOKEN}` en runtime, así que no queda en disco ni en el autosave de `/config`.
+
+## Seguridad
+
+- Caddy corre con `cap_drop: ALL` + `NET_BIND_SERVICE` y `no-new-privileges`.
+- Netdata escucha solo en `127.0.0.1:19999`. Accede por túnel SSH:
+
+  ```bash
+  ssh -L 19999:127.0.0.1:19999 user@server
+  # luego abre http://127.0.0.1:19999
+  ```
+
+- Caddy agrega HSTS y headers de seguridad a todas las apps, y escribe access logs JSON a stderr (visibles con `docker compose logs caddy`).
+- Los logs de contenedor rotan a 10 MB × 3 archivos.
+
+### Backup
+
+El volumen `caddy_data` contiene la cuenta ACME y las **claves privadas**. Respáldalo:
+
+```bash
+docker run --rm -v infra-proxy_caddy_data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/caddy_data-$(date +%F).tar.gz -C /data .
+```
+
+Sin ese volumen, Caddy re-emite todos los certificados al recrear el contenedor y puedes chocar con los rate limits de Let's Encrypt.
 
 ## Despliegue
 
@@ -104,10 +154,10 @@ docker compose --profile staging --profile monitoring up -d --build
 
 1. La app debe tener una red externa `proxy-net` y conectar sus contenedores a ella
 2. Agrega un bloque `APP_N_*` en `.env` e incrementa `APPS`
-3. Recarga Caddy:
+3. Regenera el Caddyfile recreando el contenedor (no hace falta rebuild):
 
 ```bash
-docker compose up -d --build caddy
+docker compose up -d --force-recreate caddy
 ```
 
 ## Ayuda
