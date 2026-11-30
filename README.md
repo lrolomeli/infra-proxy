@@ -49,8 +49,14 @@ Cada app necesita `DOMAIN` + al menos `BACKEND_HOST` o `FRONTEND_HOST`.
 | `APP_N_WILDCARD=0` | No sirve `*.dominio` (solo dominio + `www`). Evita el cert wildcard y no expone subdominios |
 | `APP_N_API_STRIP=0` | No recorta `/api` antes del backend. Necesario si el backend monta sus rutas bajo `/api` |
 | `APP_N_HSTS_SUBDOMAINS=0` | HSTS sin `includeSubDomains` (si algún subdominio no se sirve por HTTPS/Caddy) |
+| `APP_N_PERMISSIONS_POLICY` | `Permissions-Policy` por app. Por defecto `camera=(), geolocation=(), microphone=()` |
 
 > **Sobre `/api`:** por defecto Caddy usa `handle_path`, que **elimina** el prefijo. Un request a `/api/auth/login` llega al backend como `/auth/login` (la convención de gs-ecom). Si la app espera `/api/auth/login` (como ecomdelivery), define `APP_N_API_STRIP=0`.
+
+> **Sobre permisos del navegador:** por defecto todas las apps reciben
+> `camera=(), geolocation=(), microphone=()`. Si una app usa la cámara, define
+> `APP_N_PERMISSIONS_POLICY="camera=(self), geolocation=(), microphone=()"`.
+> Es el caso de una SPA con escáner QR, por ejemplo Aytencargo Wallet.
 
 ```env
 APPS=3
@@ -154,7 +160,10 @@ docker compose --profile staging --profile monitoring up -d --build
 
 1. La app debe tener una red externa `proxy-net` y conectar sus contenedores a ella
 2. Agrega un bloque `APP_N_*` en `.env` e incrementa `APPS`
-3. Regenera el Caddyfile recreando el contenedor (no hace falta rebuild):
+3. Si el backend espera rutas bajo `/api`, define `APP_N_API_STRIP=0`
+4. Si la app usa cámara (escáner QR), define
+   `APP_N_PERMISSIONS_POLICY="camera=(self), geolocation=(), microphone=()"`
+5. Regenera el Caddyfile recreando el contenedor (no hace falta rebuild):
 
 ```bash
 docker compose up -d --force-recreate caddy

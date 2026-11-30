@@ -35,6 +35,7 @@ while [ "$i" -le "$APPS" ]; do
   WILDCARD=$(printenv "APP_${i}_WILDCARD" || true)
   API_STRIP=$(printenv "APP_${i}_API_STRIP" || true)
   HSTS_SUBDOMAINS=$(printenv "APP_${i}_HSTS_SUBDOMAINS" || true)
+  PERMISSIONS_POLICY=$(printenv "APP_${i}_PERMISSIONS_POLICY" || true)
 
   if [ -z "$DOMAIN" ]; then echo "ERROR: APP_${i}_DOMAIN is required" >&2; exit 1; fi
   if [ -z "$BACKEND_HOST" ] && [ -z "$FRONTEND_HOST" ]; then
@@ -48,6 +49,12 @@ while [ "$i" -le "$APPS" ]; do
   if [ -n "$FRONTEND_HOST" ] && [ -z "$FRONTEND_PORT" ]; then
     echo "ERROR: APP_${i}_FRONTEND_PORT required when FRONTEND_HOST is set" >&2
     exit 1
+  fi
+
+  # Browser features are denied by default. Set APP_N_PERMISSIONS_POLICY when
+  # an app needs a feature such as the camera for QR scanning.
+  if [ -z "$PERMISSIONS_POLICY" ]; then
+    PERMISSIONS_POLICY="camera=(), geolocation=(), microphone=()"
   fi
 
   # Wildcard subdomains are enabled by default; set APP_N_WILDCARD=0 for a
@@ -77,7 +84,7 @@ while [ "$i" -le "$APPS" ]; do
     fi
     echo "        X-Content-Type-Options \"nosniff\""
     echo "        Referrer-Policy \"strict-origin-when-cross-origin\""
-    echo "        Permissions-Policy \"camera=(), geolocation=(), microphone=()\""
+    echo "        Permissions-Policy \"${PERMISSIONS_POLICY}\""
     echo "        -Server"
     echo "    }"
     echo ""
