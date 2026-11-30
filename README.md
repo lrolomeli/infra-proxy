@@ -169,6 +169,13 @@ docker compose --profile staging --profile monitoring up -d --build
 docker compose up -d --force-recreate caddy
 ```
 
+Si además cambiaste `proxy/entrypoint.sh`, agrega `--build` para reconstruir la
+imagen:
+
+```bash
+docker compose up -d --build --force-recreate caddy
+```
+
 ## Ayuda
 
 ```bash
