@@ -64,6 +64,14 @@ aytencargo.com, www.aytencargo.com {
         reverse_proxy aytencargo-platform-web:80
     }
 
+    handle /mi-negocio {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
+    handle /mi-negocio/* {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
     handle /app {
         reverse_proxy aytencargo-platform-web:80
     }

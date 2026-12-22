@@ -151,7 +151,8 @@ dominio principal:
   `/.well-known/oauth-authorization-server*`) → `aytencargo-platform-api:3001`
   (sin recortar el prefijo).
 - `/assets/*`, `/login`, `/registro`, `/verificar`, `/recuperar`,
-  `/invitacion/*`, `/app` y `/app/*` → `aytencargo-platform-web:80`.
+  `/invitacion/*`, `/mi-negocio`, `/mi-negocio/*`, `/app` y `/app/*` →
+  `aytencargo-platform-web:80`.
 - Resto → `aytencargo-web:80` (landing corporativa).
 
 La plataforma (`aytencargo-web`) corre con PostgreSQL y API en la misma red
