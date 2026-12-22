@@ -54,6 +54,7 @@ import /etc/caddy/conf.d/*.caddy
 .
 ├── Caddyfile
 ├── conf.d/
+│   ├── aytencargo-web.caddy
 │   └── niistmx.caddy
 ├── docker-compose.yml
 ├── reload.sh
@@ -136,6 +137,12 @@ dominio principal:
 - Resto → `niistmx-web:80`.
 - Incluye headers de seguridad y `Permissions-Policy` con cámara habilitada
   para el escáner QR.
+
+## Rutas de `aytencargo-web`
+
+`conf.d/aytencargo-web.caddy` sirve `aytencargo.com` y redirige
+`www.aytencargo.com` al dominio principal, enviando todo el tráfico a
+`aytencargo-web:80` mediante la red `edge-aytencargo-web`.
 
 ## Seguridad
 

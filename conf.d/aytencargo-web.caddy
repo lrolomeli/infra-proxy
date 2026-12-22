@@ -1,0 +1,23 @@
+aytencargo.com, www.aytencargo.com {
+    @www host www.aytencargo.com
+    redir @www https://aytencargo.com{uri} permanent
+
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), geolocation=(), microphone=()"
+        -Server
+    }
+
+    log {
+        output stderr
+        format json
+    }
+
+    handle {
+        reverse_proxy aytencargo-web:80
+    }
+}

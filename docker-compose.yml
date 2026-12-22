@@ -18,6 +18,7 @@ services:
       # Cada app se conecta por su propia red edge-<app>. Añade aquí las
       # redes de las apps que deban quedar detrás de este Caddy.
       - edge-niistmx
+      - edge-aytencargo-web
     cap_drop:
       - ALL
     cap_add:
@@ -63,4 +64,6 @@ volumes:
 
 networks:
   edge-niistmx:
+    external: true
+  edge-aytencargo-web:
     external: true
