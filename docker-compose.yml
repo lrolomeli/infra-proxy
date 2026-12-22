@@ -1,23 +1,22 @@
 services:
   caddy:
-    build:
-      context: ./proxy
-      dockerfile: Dockerfile
+    image: caddy:2.11.9-alpine
     container_name: infra-proxy-caddy
     restart: unless-stopped
-    env_file: .env
     ports:
-      # Bind address is configurable so staging can keep the ports off the
-      # public interface (e.g. HTTP_BIND=127.0.0.1 HTTPS_BIND=127.0.0.1).
+      # Bind address is configurable so the proxy can listen only on loopback
+      # when needed (e.g. HTTP_BIND=127.0.0.1 HTTPS_BIND=127.0.0.1).
       - "${HTTP_BIND:-0.0.0.0}:80:80"
       - "${HTTPS_BIND:-0.0.0.0}:443:443"
       - "${HTTPS_BIND:-0.0.0.0}:443:443/udp"
     volumes:
-      - ./config:/caddy-config:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./conf.d:/etc/caddy/conf.d:ro
       - caddy_data:/data
       - caddy_config:/config
     networks:
-      - proxy-net
+      # Cada app se conecta por su propia red edge-<app>. Añade aquí las
+      # redes de las apps que deban quedar detrás de este Caddy.
       - edge-niistmx
     cap_drop:
       - ALL
@@ -58,30 +57,10 @@ services:
         max-size: 10m
         max-file: 3
 
-  cloudflared:
-    profiles:
-      - staging
-    image: cloudflare/cloudflared:2026.11.1
-    container_name: infra-proxy-cloudflared
-    restart: unless-stopped
-    # TUNNEL_TOKEN comes from .env; passing it as an env var keeps it out of
-    # `docker inspect` and the host process list.
-    env_file: .env
-    command: tunnel --no-autoupdate run
-    networks:
-      - proxy-net
-    logging:
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: 3
-
 volumes:
   caddy_data:
   caddy_config:
 
 networks:
-  proxy-net:
-    external: true
   edge-niistmx:
     external: true

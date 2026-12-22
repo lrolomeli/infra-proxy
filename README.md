@@ -1,204 +1,174 @@
 # infra-proxy
 
-Stack compartido de reverse proxy para VPS con múltiples apps.
+Punto único de proxy inverso para un VPS con varias apps.
+
+- **Caddy oficial** (`caddy:2.11.9-alpine`) escucha en `80/443`.
+- La configuración vive en archivos versionados: `Caddyfile` + `conf.d/*.caddy`.
+- Cada app usa su propia red Docker externa `edge-<app>`.
+- El proxy se conecta a las redes `edge-*` de las apps que sirve.
+- No se usa wildcard ni plugin DNS: cada dominio se declara explícitamente y
+  Caddy obtiene su certificado con HTTP-01/TLS-ALPN-01.
+- Los cambios de rutas se aplican con `./reload.sh` sin recrear Caddy.
 
 ## Servicios
 
 | Servicio | Descripción | Profile |
 |----------|-------------|---------|
-| **caddy** | Proxy inverso con SSL automático vía DNS-01 | siempre |
+| **caddy** | Proxy inverso con SSL automático | siempre |
 | **netdata** | Monitoreo del servidor (solo loopback) | `monitoring` |
-| **cloudflared** | Tunnel para staging sin IP pública | `staging` |
 
 ## Requisitos
 
-- Red Docker compartida (crear solo una vez por VPS):
+- Docker Engine + Docker Compose.
+- Puertos `80` y `443` accesibles desde Internet (TCP y, opcionalmente, UDP
+  para HTTP/3).
+- Registros DNS `A`/`AAAA` de cada dominio concreto apuntando al VPS.
+- Una red externa por app, por ejemplo:
 
   ```bash
-  docker network create proxy-net
+  docker network create edge-niistmx
   ```
 
-- Token de Cloudflare API con permisos **Zone → DNS → Edit** (para SSL wildcard en producción).
-
-## Setup inicial
+## Configuración
 
 ```bash
 cp .env.example .env
-# Edita .env según el entorno:
-#   Producción → CLOUDFLARE_API_TOKEN (sin TUNNEL_TOKEN)
-#   Staging    → TUNNEL_TOKEN (CLOUDFLARE_API_TOKEN no necesario)
 ```
 
-Caddy detecta automáticamente el modo:
-- **`TUNNEL_TOKEN` definido** → staging (`tls internal`, IP del cliente desde `X-Forwarded-For`)
-- **`TUNNEL_TOKEN` vacío** → producción (certs reales vía DNS-01)
-
-## Configuración de apps
-
-El Caddyfile se genera automáticamente en el entrypoint desde las variables del `.env`.
-Cada app necesita `DOMAIN` + al menos `BACKEND_HOST` o `FRONTEND_HOST`.
-
-| Variable | Obligatoria | Genera |
-|----------|-------------|--------|
-| `DOMAIN` | ✅ Siempre | Dominio (wildcard `*.dominio` por defecto) y `www` |
-| `BACKEND_HOST` + `BACKEND_PORT` | Solo si hay backend | Rutas `/api/*`, `/privacy*`, `/terms*` |
-| `FRONTEND_HOST` + `FRONTEND_PORT` | Solo si hay frontend | Catch-all (todo lo demás) |
-
-| Variable opcional | Efecto |
-|-------------------|--------|
-| `APP_N_WILDCARD=0` | No sirve `*.dominio` (solo dominio + `www`). Evita el cert wildcard y no expone subdominios |
-| `APP_N_API_STRIP=0` | No recorta `/api` antes del backend. Necesario si el backend monta sus rutas bajo `/api` |
-| `APP_N_HSTS_SUBDOMAINS=0` | HSTS sin `includeSubDomains` (si algún subdominio no se sirve por HTTPS/Caddy) |
-| `APP_N_PERMISSIONS_POLICY` | `Permissions-Policy` por app. Por defecto `camera=(), geolocation=(), microphone=()` |
-
-> **Sobre `/api`:** por defecto Caddy usa `handle_path`, que **elimina** el prefijo. Un request a `/api/auth/login` llega al backend como `/auth/login` (la convención de gs-ecom). Si la app espera `/api/auth/login` (como ecomdelivery), define `APP_N_API_STRIP=0`.
-
-> **Sobre permisos del navegador:** por defecto todas las apps reciben
-> `camera=(), geolocation=(), microphone=()`. Si una app usa la cámara, define
-> `APP_N_PERMISSIONS_POLICY="camera=(self), geolocation=(), microphone=()"`.
-> Es el caso de una SPA con escáner QR, por ejemplo Aytencargo Wallet.
-
-```env
-APPS=3
-
-# backend + frontend
-APP_1_DOMAIN=midominio.com
-APP_1_BACKEND_HOST=gs-backend
-APP_1_BACKEND_PORT=5000
-APP_1_FRONTEND_HOST=gs-frontend
-APP_1_FRONTEND_PORT=80
-
-# backend only (todo lo demás da 404)
-APP_2_DOMAIN=api-only.com
-APP_2_BACKEND_HOST=api-backend
-APP_2_BACKEND_PORT=8080
-
-# frontend only (sin /api/*)
-APP_3_DOMAIN=landing.com
-APP_3_FRONTEND_HOST=landing-frontend
-APP_3_FRONTEND_PORT=80
-```
-
-### Opciones globales
+Variables disponibles:
 
 | Variable | Efecto |
 |----------|--------|
-| `CLOUDFLARE_API_TOKEN` | Habilita DNS-01 con Cloudflare (wildcard en producción) |
-| `ACME_EMAIL` | Email para avisos de expiración de ACME |
-| `ACME_CA` | CA de ACME (vacío = Let's Encrypt con fallback de Caddy) |
-| `HTTP_BIND` / `HTTPS_BIND` | Interfaz donde se publican 80/443 (default `0.0.0.0`) |
+| `HTTP_BIND` | Interfaz donde se publica el puerto 80 (default `0.0.0.0`) |
+| `HTTPS_BIND` | Interfaz donde se publica el puerto 443 (default `0.0.0.0`) |
 
-En staging con IP pública, publica los puertos solo en loopback:
+`Caddyfile` importa todos los archivos de `conf.d/`:
 
-```env
-HTTP_BIND=127.0.0.1
-HTTPS_BIND=127.0.0.1
+```caddyfile
+import /etc/caddy/conf.d/*.caddy
 ```
 
-El token de Cloudflare **no** se escribe en el Caddyfile: se lee con `{env.CLOUDFLARE_API_TOKEN}` en runtime, así que no queda en disco ni en el autosave de `/config`.
+## Estructura
 
-## Seguridad
-
-- Caddy corre con `cap_drop: ALL` + `NET_BIND_SERVICE` y `no-new-privileges`.
-- Netdata escucha solo en `127.0.0.1:19999`. Accede por túnel SSH:
-
-  ```bash
-  ssh -L 19999:127.0.0.1:19999 user@server
-  # luego abre http://127.0.0.1:19999
-  ```
-
-- Caddy agrega HSTS y headers de seguridad a todas las apps, y escribe access logs JSON a stderr (visibles con `docker compose logs caddy`).
-- Los logs de contenedor rotan a 10 MB × 3 archivos.
-
-### Backup
-
-El volumen `caddy_data` contiene la cuenta ACME y las **claves privadas**. Respáldalo:
-
-```bash
-docker run --rm -v infra-proxy_caddy_data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/caddy_data-$(date +%F).tar.gz -C /data .
+```text
+.
+├── Caddyfile
+├── conf.d/
+│   └── niistmx.caddy
+├── docker-compose.yml
+├── reload.sh
+└── config/netdata.conf
 ```
 
-Sin ese volumen, Caddy re-emite todos los certificados al recrear el contenedor y puedes chocar con los rate limits de Let's Encrypt.
-
-## Despliegue
-
-### Producción (VPS con IP pública)
-
-```bash
-docker compose up -d --build
-```
-
-Caddy obtiene y renueva certificados wildcard reales vía DNS-01 de Cloudflare.
-
-Con monitoreo:
-
-```bash
-docker compose --profile monitoring up -d --build
-```
-
-### Staging (VPS sin IP pública)
-
-```bash
-docker compose --profile staging up -d --build
-```
-
-Levanta Caddy + cloudflared. El tunnel se conecta a Cloudflare, que termina SSL en el edge.
-Caddy usa `tls internal` automáticamente al detectar `TUNNEL_TOKEN`.
-
-Configura el public hostname en **Cloudflare Zero Trust Dashboard** → Tunnels → `infra-proxy`:
-- **Service**: `HTTPS` → `infra-proxy-caddy:443`
-- **No TLS Verify**: activado (Caddy usa self-signed cert)
-
-Con monitoreo:
-
-```bash
-docker compose --profile staging --profile monitoring up -d --build
-```
+Cada app tiene su bloque en `conf.d/<app>.caddy` y su red `edge-<app>`.
 
 ## Agregar una app
 
-1. La app debe tener una red externa compartida con Caddy. Por defecto puede
-   usar `proxy-net`; si quieres aislarla del resto de apps, crea una red
-   dedicada `edge-<app>`, conecta a ella solo los servicios públicos y añádela
-   también a las redes de `caddy` en `docker-compose.yml`:
+1. En el proyecto de la app, crea una red externa dedicada y conecta a ella
+   solo los servicios públicos (frontend/API). Los servicios internos
+   (base de datos, worker, caché) deben quedar en la red interna del proyecto.
+
+2. Crea el bloque de Caddy en `conf.d/<app>.caddy` con los dominios concretos
+   y los `reverse_proxy` hacia los nombres de servicio de la app.
+
+3. Añade la red `edge-<app>` al servicio `caddy` en `docker-compose.yml`:
 
    ```yaml
    services:
      caddy:
        networks:
-         - proxy-net
          - edge-niistmx
+         - edge-otra-app
 
    networks:
      edge-niistmx:
        external: true
+     edge-otra-app:
+       external: true
    ```
 
-   Para conectar la red a Caddy sin reiniciarlo:
-   `docker network connect infra-proxy-caddy edge-niistmx`.
+4. Si el proxy ya está corriendo, puedes conectar la red en caliente:
 
-2. Agrega un bloque `APP_N_*` en `.env` e incrementa `APPS`
-3. Si el backend espera rutas bajo `/api`, define `APP_N_API_STRIP=0`
-4. Si la app usa cámara (escáner QR), define
-   `APP_N_PERMISSIONS_POLICY="camera=(self), geolocation=(), microphone=()"`
-5. Regenera el Caddyfile recreando el contenedor (no hace falta rebuild):
+   ```bash
+   docker network connect infra-proxy-caddy edge-otra-app
+   ```
+
+5. Añade el bloque en `conf.d/` y recarga:
+
+   ```bash
+   ./reload.sh
+   ```
+
+6. Actualiza el `docker-compose.yml` para que la nueva red se conserve en el
+   próximo reinicio o recreación de Caddy.
+
+## Despliegue y recarga
+
+Levantar el proxy:
 
 ```bash
-docker compose up -d --force-recreate caddy
+docker compose up -d
 ```
 
-Si además cambiaste `proxy/entrypoint.sh`, agrega `--build` para reconstruir la
-imagen:
+Levantar con monitoreo:
 
 ```bash
-docker compose up -d --build --force-recreate caddy
+docker compose --profile monitoring up -d
 ```
+
+Validar y recargar cambios de configuración sin reiniciar el contenedor:
+
+```bash
+./reload.sh
+```
+
+No hace falta recrear Caddy para añadir o modificar un bloque en `conf.d/`. Solo
+es necesario recrearlo si cambian las redes declaradas en `docker-compose.yml`
+o la propia imagen. Para añadir una red sin corte, usa
+`docker network connect` y después actualiza el Compose para persistirla.
+
+## Rutas de `niistmx`
+
+`conf.d/niistmx.caddy` sirve `niistmx.com` y redirige `www.niistmx.com` al
+dominio principal:
+
+- `/api/*`, `/privacy*` y `/terms*` → `niistmx-api:3000` (sin recortar `/api`).
+- Resto → `niistmx-web:80`.
+- Incluye headers de seguridad y `Permissions-Policy` con cámara habilitada
+  para el escáner QR.
+
+## Seguridad
+
+- Caddy corre con `cap_drop: ALL` + `NET_BIND_SERVICE` y `no-new-privileges`.
+- La API de administración de Caddy solo escucha en el loopback del contenedor.
+- Los logs de contenedor rotan a 10 MB × 3 archivos.
+- Netdata escucha solo en `127.0.0.1:19999`. Acceso por túnel SSH:
+
+  ```bash
+  ssh -L 19999:127.0.0.1:19999 user@server
+  # abrir http://127.0.0.1:19999
+  ```
+
+## Backup
+
+El volumen `caddy_data` contiene la cuenta ACME y las claves privadas de los
+certificados. Respáldalo antes de cambios importantes:
+
+```bash
+docker run --rm \
+  -v infra-proxy_caddy_data:/data \
+  -v "$PWD":/backup alpine \
+  tar czf /backup/caddy_data-$(date +%F).tar.gz -C /data .
+```
+
+Sin ese volumen, Caddy vuelve a emitir los certificados al recrearse y puede
+chocar con los rate limits de Let's Encrypt.
 
 ## Ayuda
 
 ```bash
-docker compose logs -f                    # logs de todos los servicios
-docker compose logs caddy -f              # logs solo de Caddy
-docker compose --profile staging logs -f  # logs del tunnel
+docker compose logs -f                    # todos los servicios
+docker compose logs caddy -f              # logs de Caddy
+docker compose exec caddy caddy validate \
+  --config /etc/caddy/Caddyfile --adapter caddyfile
 ```

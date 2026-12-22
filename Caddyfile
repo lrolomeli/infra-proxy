@@ -1,0 +1,6 @@
+# Configuración global opcional (avisos ACME):
+# {
+#     email tu@email.com
+# }
+
+import /etc/caddy/conf.d/*.caddy
