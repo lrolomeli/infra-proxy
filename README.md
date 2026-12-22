@@ -143,8 +143,20 @@ dominio principal:
 ## Rutas de `aytencargo-web`
 
 `conf.d/aytencargo-web.caddy` sirve `aytencargo.com` y redirige
-`www.aytencargo.com` al dominio principal, enviando todo el tráfico a
-`aytencargo-web:80` mediante la red `edge-aytencargo-web`.
+`www.aytencargo.com` al dominio principal, repartiendo el tráfico por
+`edge-aytencargo-web`:
+
+- `/api/*`, `/oauth/*`, `/interaction/*` y discovery OIDC
+  (`/.well-known/openid-configuration*`,
+  `/.well-known/oauth-authorization-server*`) → `aytencargo-platform-api:3001`
+  (sin recortar el prefijo).
+- `/assets/*`, `/login`, `/registro`, `/verificar`, `/recuperar`,
+  `/invitacion/*`, `/app` y `/app/*` → `aytencargo-platform-web:80`.
+- Resto → `aytencargo-web:80` (landing corporativa).
+
+La plataforma (`aytencargo-web`) corre con PostgreSQL y API en la misma red
+`edge-aytencargo-web`; la base de datos queda en la red interna del proyecto y
+solo la API y el dashboard se exponen al proxy.
 
 ## Rutas de `gs-ecom`
 

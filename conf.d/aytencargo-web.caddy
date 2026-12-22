@@ -17,6 +17,62 @@ aytencargo.com, www.aytencargo.com {
         format json
     }
 
+    # API de plataforma, OIDC y webhooks de Stripe. Conserva el prefijo /api.
+    handle /api/* {
+        reverse_proxy aytencargo-platform-api:3001
+    }
+
+    handle /oauth/* {
+        reverse_proxy aytencargo-platform-api:3001
+    }
+
+    handle /interaction/* {
+        reverse_proxy aytencargo-platform-api:3001
+    }
+
+    handle /.well-known/openid-configuration* {
+        reverse_proxy aytencargo-platform-api:3001
+    }
+
+    handle /.well-known/oauth-authorization-server* {
+        reverse_proxy aytencargo-platform-api:3001
+    }
+
+    # Assets del dashboard React (Vite los sirve en /assets).
+    handle /assets/* {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
+    # Rutas del dashboard React.
+    handle /login {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
+    handle /registro {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
+    handle /verificar {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
+    handle /recuperar {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
+    handle /invitacion/* {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
+    handle /app {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
+    handle /app/* {
+        reverse_proxy aytencargo-platform-web:80
+    }
+
+    # Landing pública y resto de rutas.
     handle {
         reverse_proxy aytencargo-web:80
     }
