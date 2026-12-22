@@ -55,6 +55,7 @@ import /etc/caddy/conf.d/*.caddy
 ├── Caddyfile
 ├── conf.d/
 │   ├── aytencargo-web.caddy
+│   ├── gs-ecom.caddy
 │   └── niistmx.caddy
 ├── docker-compose.yml
 ├── reload.sh
@@ -143,6 +144,19 @@ dominio principal:
 `conf.d/aytencargo-web.caddy` sirve `aytencargo.com` y redirige
 `www.aytencargo.com` al dominio principal, enviando todo el tráfico a
 `aytencargo-web:80` mediante la red `edge-aytencargo-web`.
+
+## Rutas de `gs-ecom`
+
+`conf.d/gs-ecom.caddy` sirve `store.aytencargo.com` y redirige
+`www.store.aytencargo.com` al dominio principal:
+
+- `/api/*` → `gs-backend:5000`, recortando el prefijo `/api` y enviando
+  `X-Forwarded-Prefix: /api`.
+- `/privacy*` y `/terms*` → `gs-backend:5000`.
+- Resto → `gs-frontend:80`.
+
+Ambos servicios públicos están conectados a la red `edge-gs`; `db` y `redis`
+quedan solo en la red interna del proyecto.
 
 ## Seguridad
 
