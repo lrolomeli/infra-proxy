@@ -158,7 +158,26 @@ docker compose --profile staging --profile monitoring up -d --build
 
 ## Agregar una app
 
-1. La app debe tener una red externa `proxy-net` y conectar sus contenedores a ella
+1. La app debe tener una red externa compartida con Caddy. Por defecto puede
+   usar `proxy-net`; si quieres aislarla del resto de apps, crea una red
+   dedicada `edge-<app>`, conecta a ella solo los servicios públicos y añádela
+   también a las redes de `caddy` en `docker-compose.yml`:
+
+   ```yaml
+   services:
+     caddy:
+       networks:
+         - proxy-net
+         - edge-niistmx
+
+   networks:
+     edge-niistmx:
+       external: true
+   ```
+
+   Para conectar la red a Caddy sin reiniciarlo:
+   `docker network connect infra-proxy-caddy edge-niistmx`.
+
 2. Agrega un bloque `APP_N_*` en `.env` e incrementa `APPS`
 3. Si el backend espera rutas bajo `/api`, define `APP_N_API_STRIP=0`
 4. Si la app usa cámara (escáner QR), define
