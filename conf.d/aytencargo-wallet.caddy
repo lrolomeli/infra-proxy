@@ -1,0 +1,36 @@
+wallet.aytencargo.com, www.wallet.aytencargo.com {
+    @www host www.wallet.aytencargo.com
+    redir @www https://wallet.aytencargo.com{uri} permanent
+
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(self), geolocation=(), microphone=()"
+        -Server
+    }
+
+    log {
+        output stderr
+        format json
+    }
+
+    # La API monta sus rutas bajo /api, así que no se recorta el prefijo.
+    handle /api/* {
+        reverse_proxy aytencargo-wallet-api:3000
+    }
+
+    handle /privacy* {
+        reverse_proxy aytencargo-wallet-api:3000
+    }
+
+    handle /terms* {
+        reverse_proxy aytencargo-wallet-api:3000
+    }
+
+    handle {
+        reverse_proxy aytencargo-wallet-web:80
+    }
+}

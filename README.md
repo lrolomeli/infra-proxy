@@ -54,6 +54,7 @@ import /etc/caddy/conf.d/*.caddy
 .
 ├── Caddyfile
 ├── conf.d/
+│   ├── aytencargo-wallet.caddy
 │   ├── aytencargo-web.caddy
 │   ├── gs-ecom.caddy
 │   └── niistmx.caddy
@@ -157,6 +158,19 @@ dominio principal:
 
 Ambos servicios públicos están conectados a la red `edge-gs`; `db` y `redis`
 quedan solo en la red interna del proyecto.
+
+## Rutas de `aytencargo-wallet`
+
+`conf.d/aytencargo-wallet.caddy` sirve `wallet.aytencargo.com` y redirige
+`www.wallet.aytencargo.com` al dominio principal:
+
+- `/api/*`, `/privacy*` y `/terms*` → `aytencargo-wallet-api:3000` (sin
+  recortar `/api`).
+- Resto → `aytencargo-wallet-web:80`.
+- Incluye `Permissions-Policy` con cámara habilitada.
+
+Ambos servicios públicos están conectados a la red `edge-wallet`; `db` y
+`worker` quedan solo en la red interna del proyecto.
 
 ## Seguridad
 

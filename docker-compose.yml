@@ -20,6 +20,7 @@ services:
       - edge-niistmx
       - edge-aytencargo-web
       - edge-gs
+      - edge-wallet
     cap_drop:
       - ALL
     cap_add:
@@ -69,4 +70,6 @@ networks:
   edge-aytencargo-web:
     external: true
   edge-gs:
+    external: true
+  edge-wallet:
     external: true
