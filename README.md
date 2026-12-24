@@ -146,18 +146,25 @@ dominio principal:
 `www.aytencargo.com` al dominio principal, repartiendo el tráfico por
 `edge-aytencargo-web`:
 
-- `/api/*`, `/oauth/*`, `/interaction/*` y discovery OIDC
-  (`/.well-known/openid-configuration*`,
-  `/.well-known/oauth-authorization-server*`) → `aytencargo-platform-api:3001`
-  (sin recortar el prefijo).
+- `/api/*` → `aytencargo-platform-api:3001` (sin recortar el prefijo).
 - `/assets/*`, `/login`, `/registro`, `/verificar`, `/recuperar`,
   `/invitacion/*`, `/mi-negocio`, `/mi-negocio/*`, `/app` y `/app/*` →
   `aytencargo-platform-web:80`.
 - Resto → `aytencargo-web:80` (landing corporativa).
 
-La plataforma (`aytencargo-web`) corre con PostgreSQL y API en la misma red
-`edge-aytencargo-web`; la base de datos queda en la red interna del proyecto y
-solo la API y el dashboard se exponen al proxy.
+La plataforma (`aytencargo-web`) corre con PostgreSQL, Keycloak y API en la misma
+red `edge-aytencargo-web`; las bases de datos quedan en la red interna del
+proyecto y solo la API, el dashboard y Keycloak se exponen al proxy.
+
+## Rutas de Keycloak (`auth.aytencargo.com`)
+
+`conf.d/aytencargo-keycloak.caddy` sirve `auth.aytencargo.com` y redirige
+`www.auth.aytencargo.com` al dominio principal:
+
+- Todo → `aytencargo-keycloak:8080`.
+- Keycloak usa el mismo backend Postgres interno del proyecto `aytencargo-web`
+  (`keycloak-db`) y la red `edge-aytencargo-web` para hablar con Caddy.
+- `keycloak-init` configura secretos de clientes y SMTP vía Admin API.
 
 ## Rutas de `gs-ecom`
 
