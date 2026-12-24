@@ -57,8 +57,7 @@ import /etc/caddy/conf.d/*.caddy
 │   ├── aytencargo-catalogo.caddy
 │   ├── aytencargo-wallet.caddy
 │   ├── aytencargo-web.caddy
-│   ├── gs-ecom.caddy
-│   └── niistmx.caddy
+│   ├── niistmx.caddy
 ├── docker-compose.yml
 ├── reload.sh
 └── config/netdata.conf
@@ -167,18 +166,14 @@ proyecto y solo la API, el dashboard y Keycloak se exponen al proxy.
   (`keycloak-db`) y la red `edge-aytencargo-web` para hablar con Caddy.
 - `keycloak-init` configura secretos de clientes y SMTP vía Admin API.
 
-## Rutas de `gs-ecom`
+## Rutas de `aytencargo-store`
 
-`conf.d/gs-ecom.caddy` sirve `store.aytencargo.com` y redirige
+`conf.d/aytencargo-store.caddy` sirve `store.aytencargo.com` y redirige
 `www.store.aytencargo.com` al dominio principal:
 
-- `/api/*` → `gs-backend:5000`, recortando el prefijo `/api` y enviando
-  `X-Forwarded-Prefix: /api`.
-- `/privacy*` y `/terms*` → `gs-backend:5000`.
-- Resto → `gs-frontend:80`.
-
-Ambos servicios públicos están conectados a la red `edge-gs`; `db` y `redis`
-quedan solo en la red interna del proyecto.
+- `/api/*` → `aytencargo-store-api:3003`.
+- Resto → `aytencargo-store-web:80`.
+- Los servicios públicos se conectan a la red `edge-store`.
 
 ## Rutas de `aytencargo-catalogo`
 

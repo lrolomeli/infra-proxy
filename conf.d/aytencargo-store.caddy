@@ -17,21 +17,11 @@ store.aytencargo.com, www.store.aytencargo.com {
         format json
     }
 
-    handle_path /api/* {
-        reverse_proxy gs-backend:5000 {
-            header_up X-Forwarded-Prefix /api
-        }
-    }
-
-    handle /privacy* {
-        reverse_proxy gs-backend:5000
-    }
-
-    handle /terms* {
-        reverse_proxy gs-backend:5000
+    handle /api/* {
+        reverse_proxy aytencargo-store-api:3003
     }
 
     handle {
-        reverse_proxy gs-frontend:80
+        reverse_proxy aytencargo-store-web:80
     }
 }

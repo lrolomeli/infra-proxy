@@ -19,7 +19,7 @@ services:
       # redes de las apps que deban quedar detrás de este Caddy.
       - edge-niistmx
       - edge-aytencargo-web
-      - edge-gs
+      - edge-store
       - edge-wallet
       - edge-catalogo
     cap_drop:
@@ -70,7 +70,7 @@ networks:
     external: true
   edge-aytencargo-web:
     external: true
-  edge-gs:
+  edge-store:
     external: true
   edge-wallet:
     external: true
