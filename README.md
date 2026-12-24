@@ -54,6 +54,7 @@ import /etc/caddy/conf.d/*.caddy
 .
 ├── Caddyfile
 ├── conf.d/
+│   ├── aytencargo-catalogo.caddy
 │   ├── aytencargo-wallet.caddy
 │   ├── aytencargo-web.caddy
 │   ├── gs-ecom.caddy
@@ -178,6 +179,15 @@ proyecto y solo la API, el dashboard y Keycloak se exponen al proxy.
 
 Ambos servicios públicos están conectados a la red `edge-gs`; `db` y `redis`
 quedan solo en la red interna del proyecto.
+
+## Rutas de `aytencargo-catalogo`
+
+`conf.d/aytencargo-catalogo.caddy` sirve `catalogo.aytencargo.com` y redirige
+`www.catalogo.aytencargo.com` al dominio principal:
+
+- `/api/*`, `/privacy*` y `/terms*` → `aytencargo-catalogo-api:3002`.
+- Resto → `aytencargo-catalogo-web:80`.
+- La API y la web se conectan a la red `edge-catalogo`.
 
 ## Rutas de `aytencargo-wallet`
 

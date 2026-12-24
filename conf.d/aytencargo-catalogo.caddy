@@ -1,0 +1,35 @@
+catalogo.aytencargo.com, www.catalogo.aytencargo.com {
+    @www host www.catalogo.aytencargo.com
+    redir @www https://catalogo.aytencargo.com{uri} permanent
+
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), geolocation=(), microphone=()"
+        -Server
+    }
+
+    log {
+        output stderr
+        format json
+    }
+
+    handle /api/* {
+        reverse_proxy aytencargo-catalogo-api:3002
+    }
+
+    handle /privacy* {
+        reverse_proxy aytencargo-catalogo-api:3002
+    }
+
+    handle /terms* {
+        reverse_proxy aytencargo-catalogo-api:3002
+    }
+
+    handle {
+        reverse_proxy aytencargo-catalogo-web:80
+    }
+}

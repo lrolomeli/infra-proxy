@@ -21,6 +21,7 @@ services:
       - edge-aytencargo-web
       - edge-gs
       - edge-wallet
+      - edge-catalogo
     cap_drop:
       - ALL
     cap_add:
@@ -72,4 +73,6 @@ networks:
   edge-gs:
     external: true
   edge-wallet:
+    external: true
+  edge-catalogo:
     external: true
