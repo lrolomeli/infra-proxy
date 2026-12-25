@@ -55,6 +55,9 @@ import /etc/caddy/conf.d/*.caddy
 ├── Caddyfile
 ├── conf.d/
 │   ├── aytencargo-catalogo.caddy
+│   ├── aytencargo-keycloak.caddy
+│   ├── aytencargo-restaurante.caddy
+│   ├── aytencargo-store.caddy
 │   ├── aytencargo-wallet.caddy
 │   ├── aytencargo-web.caddy
 │   ├── niistmx.caddy
@@ -174,6 +177,15 @@ proyecto y solo la API, el dashboard y Keycloak se exponen al proxy.
 - `/api/*` → `aytencargo-store-api:3003`.
 - Resto → `aytencargo-store-web:80`.
 - Los servicios públicos se conectan a la red `edge-store`.
+
+## Rutas de `aytencargo-restaurante`
+
+`conf.d/aytencargo-restaurante.caddy` sirve `restaurante.aytencargo.com` y
+redirige `www.restaurante.aytencargo.com` al dominio principal:
+
+- `/api/*` → `aytencargo-restaurante-api:3004`.
+- Resto → `aytencargo-restaurante-web:80`.
+- Los servicios públicos se conectan a la red `edge-restaurante`.
 
 ## Rutas de `aytencargo-catalogo`
 

@@ -22,6 +22,7 @@ services:
       - edge-store
       - edge-wallet
       - edge-catalogo
+      - edge-restaurante
     cap_drop:
       - ALL
     cap_add:
@@ -75,4 +76,6 @@ networks:
   edge-wallet:
     external: true
   edge-catalogo:
+    external: true
+  edge-restaurante:
     external: true
